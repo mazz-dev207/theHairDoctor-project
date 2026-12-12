@@ -1,11 +1,10 @@
 import { createServer } from 'node:http'
-import { mkdirSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
+import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import express from 'express'
 import { createAdminAuth } from './auth.js'
 import { createStore } from './store.js'
 
-const MAX_BODY_BYTES = 128 * 1_024
 const MAX_DATES = 366
 const MAX_TIMES = 24
 const DEFAULT_DB_PATH = fileURLToPath(new URL('./data/hairdoctor.sqlite', import.meta.url))
@@ -18,38 +17,6 @@ class HttpError extends Error {
   }
 }
 
-function json(response, status, data) {
-  response.writeHead(status, {
-    'Content-Type': 'application/json; charset=utf-8',
-    'Cache-Control': 'no-store',
-    'X-Content-Type-Options': 'nosniff',
-  })
-  response.end(JSON.stringify(data))
-}
-
-function empty(response) {
-  response.writeHead(204, { 'Cache-Control': 'no-store' })
-  response.end()
-}
-
-function errorResponse(response, error) {
-  if (response.destroyed || response.writableEnded) return
-  const status = Number.isInteger(error?.status) && error.status >= 400 && error.status < 500
-    ? error.status : 500
-  if (status === 500) {
-    console.error('Eroare internă în API', error?.name, error?.code)
-    json(response, 500, { message: 'A apărut o eroare internă. Încearcă din nou.' })
-    return
-  }
-  if (status === 413) response.setHeader('Connection', 'close')
-  if (status === 401) response.setHeader('WWW-Authenticate', 'Bearer')
-  if (error.retryAfter) response.setHeader('Retry-After', String(error.retryAfter))
-  const payload = { message: error.message }
-  if (typeof error.code === 'string') payload.code = error.code
-  if (Array.isArray(error.affected)) payload.affected = error.affected
-  json(response, status, payload)
-}
-
 function object(value) {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) {
     throw new HttpError(400, 'Trimite un obiect JSON valid.')
@@ -57,17 +24,19 @@ function object(value) {
   return value
 }
 
-function field(data, name, optional = false) {
-  const value = Object.hasOwn(data, name) ? data[name] : undefined
+function field(data, name, optional = false, alias) {
+  const key = alias && !Object.hasOwn(data, name) ? alias : name
+  const value = Object.hasOwn(data, key) ? data[key] : undefined
   if (optional && value === undefined) return undefined
   if (typeof value !== 'string') throw new HttpError(400, `Câmpul ${name} este invalid.`)
   return value
 }
 
-function stringArray(data, name, maxLength) {
+function stringArray(data, name, maxLength, optional = false) {
   const values = data[name]
-  if (!Array.isArray(values) || values.length === 0 || values.length > maxLength
-    || values.some((value) => typeof value !== 'string')) {
+  if (optional && values === undefined) return []
+  if (!Array.isArray(values) || (!optional && values.length === 0) || values.length > maxLength
+    || values.some((value) => typeof value !== 'string' || value.length === 0)) {
     throw new HttpError(400, `Selecția pentru ${name} este invalidă.`)
   }
   return values
@@ -80,8 +49,19 @@ function bookingDetails(data, update = false) {
     time: field(data, 'time', update),
     notes: field(data, 'notes', true),
   }
-  if (update) return details
-  return { ...details, name: field(data, 'name'), phone: field(data, 'phone') }
+  if (update) {
+    const status = field(data, 'status', true)
+    if (status !== undefined && status !== 'confirmed' && status !== 'cancelled') {
+      throw new HttpError(400, 'Starea programării este invalidă.')
+    }
+    return { ...details, status }
+  }
+
+  return {
+    ...details,
+    clientName: field(data, 'clientName', false, 'name'),
+    clientPhone: field(data, 'clientPhone', false, 'phone'),
+  }
 }
 
 function contactList(data) {
@@ -101,73 +81,29 @@ function contactList(data) {
 }
 
 function notificationDetails(data) {
-  const notified = data.notified
+  const { notified } = data
   if (notified !== undefined && typeof notified !== 'boolean') {
     throw new HttpError(400, 'Starea notificării este invalidă.')
   }
-  const message = field(data, 'message', true)
+  const message = field(data, 'notification_message', true, 'notificationMessage') ?? field(data, 'message', true)
   if (message === undefined && notified === undefined) {
     throw new HttpError(400, 'Trimite un mesaj sau starea notificării.')
   }
-  return { date: field(data, 'date'), message, notified }
+  return { date: field(data, 'date', true), message, notified }
 }
 
 function publicBooking(booking) {
   if (!booking) throw new HttpError(404, 'Programarea nu a fost găsită.', 'BOOKING_NOT_FOUND')
-  const { id, token, serviceId, date, time, name, status, canSelfCancel } = booking
-  return { id, token, serviceId, date, time, name, status, canSelfCancel }
+  const { id, token, serviceId, service, date, time, name, clientName, status, canSelfCancel } = booking
+  return { id, token, serviceId, service, date, time, name, clientName, status, canSelfCancel }
 }
 
-function parseJson(request) {
-  const type = request.headers['content-type']?.split(';', 1)[0].trim().toLowerCase()
-  if (type !== 'application/json') {
-    throw new HttpError(415, 'Folosește formatul application/json.')
-  }
-  const tooLarge = () => new HttpError(413, 'Cererea este prea mare.')
-  if (Number(request.headers['content-length']) > MAX_BODY_BYTES) throw tooLarge()
-
-  return new Promise((resolveBody, rejectBody) => {
-    const chunks = []
-    let size = 0
-    request.on('data', (chunk) => {
-      size += chunk.length
-      if (size > MAX_BODY_BYTES) {
-        if (chunks.length) chunks.length = 0
-        rejectBody(tooLarge())
-      } else {
-        chunks.push(chunk)
-      }
-    })
-    request.on('end', () => {
-      if (size > MAX_BODY_BYTES) return
-      try {
-        resolveBody(object(JSON.parse(Buffer.concat(chunks).toString('utf8'))))
-      } catch {
-        rejectBody(new HttpError(400, 'Trimite un obiect JSON valid.'))
-      }
-    })
-    request.on('aborted', () => rejectBody(new HttpError(400, 'Cererea a fost întreruptă.')))
-    request.on('error', rejectBody)
-  })
-}
-
-function decodeSegment(segment) {
-  try {
-    return decodeURIComponent(segment)
-  } catch {
-    throw new HttpError(400, 'Adresa cererii este invalidă.')
-  }
-}
-
-function query(url, name) {
-  return url.searchParams.get(name) ?? undefined
-}
-
-function requestUrl(value) {
-  try {
-    return new URL(value, 'http://localhost')
-  } catch {
-    throw new HttpError(400, 'Adresa cererii este invalidă.')
+function affectedBooking(contact) {
+  return {
+    ...contact,
+    id: contact.id ?? contact.bookingId,
+    clientName: contact.clientName ?? contact.name,
+    clientPhone: contact.clientPhone ?? contact.phone,
   }
 }
 
@@ -180,156 +116,275 @@ function corsOrigin(configured) {
   } catch {
     // Invalid configuration is rejected before the server starts.
   }
-  throw new Error('HAIRDOCTOR_CORS_ORIGIN trebuie să fie o origine HTTP sau HTTPS.')
+  throw new Error('CORS_ORIGIN trebuie să fie o origine HTTP sau HTTPS.')
 }
 
-function applyCors(request, response, allowedOrigin) {
-  response.setHeader('Vary', 'Origin')
-  const origin = request.headers.origin
-  const allowed = Boolean(allowedOrigin && origin === allowedOrigin)
-  if (allowed) response.setHeader('Access-Control-Allow-Origin', origin)
-  if (request.method !== 'OPTIONS') return false
-  if (origin && !allowed) throw new HttpError(403, 'Originea cererii nu este permisă.')
-  if (allowed) {
-    response.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS')
-    response.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type')
-    response.setHeader('Access-Control-Max-Age', '600')
-  }
-  empty(response)
-  return true
-}
-
-function listRoutes(store, auth) {
-  return [
-    ['GET', /^\/api\/health$/, () => ({ status: 'ok' })],
-    ['GET', /^\/api\/availability$/, ({ url }) => store.availability(query(url, 'date'), query(url, 'month'))],
-    ['POST', /^\/api\/bookings$/, async ({ body }) => (
-      publicBooking(await store.createBooking(bookingDetails(await body())))
-    ), 201],
-    ['GET', /^\/api\/bookings\/([^/]+)$/, async ({ params }) => publicBooking(await store.getBooking(params[0]))],
-    ['POST', /^\/api\/bookings\/([^/]+)\/cancel$/, async ({ params }) => (
-      publicBooking(await store.cancelByToken(params[0]))
-    )],
-    ['POST', /^\/api\/admin\/login$/, async ({ request, body }) => {
-      const address = request.socket.remoteAddress || 'local'
-      const password = field(await body(), 'password')
-      const retryAfter = auth.retryAfter(address)
-      if (retryAfter) {
-        const error = new HttpError(429, 'Prea multe încercări. Încearcă din nou mai târziu.', 'LOGIN_RATE_LIMIT')
-        error.retryAfter = retryAfter
-        throw error
-      }
-      if (password.length > 1_024 || !auth.checkPassword(password)) {
-        auth.recordFailure(address)
-        throw new HttpError(401, 'Parola sau PIN-ul este incorect.', 'INVALID_CREDENTIALS')
-      }
-      auth.clearFailures(address)
-      return { token: auth.issueToken() }
-    }],
-    ['GET', /^\/api\/admin\/session$/, () => ({ authenticated: true })],
-    ['GET', /^\/api\/admin\/agenda$/, ({ url }) => store.agenda(query(url, 'date'))],
-    ['POST', /^\/api\/admin\/bookings$/, async ({ body }) => store.createBooking(bookingDetails(await body())), 201],
-    ['PATCH', /^\/api\/admin\/bookings\/([^/]+)$/, async ({ params, body }) => (
-      store.updateBooking(params[0], bookingDetails(await body(), true))
-    )],
-    ['POST', /^\/api\/admin\/bookings\/([^/]+)\/cancel$/, ({ params }) => store.cancelBooking(params[0])],
-    ['GET', /^\/api\/admin\/closures$/, () => store.closures()],
-    ['POST', /^\/api\/admin\/closures\/preview$/, async ({ body }) => (
-      store.previewClosures(stringArray(await body(), 'dates', MAX_DATES))
-    )],
-    ['POST', /^\/api\/admin\/closures\/days$/, async ({ body }) => {
-      const data = await body()
-      return store.closeDays(stringArray(data, 'dates', MAX_DATES), field(data, 'reason', true))
-    }],
-    ['POST', /^\/api\/admin\/closures\/day$/, async ({ body }) => {
-      const data = await body()
-      return store.releaseDay(field(data, 'date'), contactList(data))
-    }],
-    ['POST', /^\/api\/admin\/closures\/hours$/, async ({ body }) => {
-      const data = await body()
-      return store.releaseHours(field(data, 'date'), stringArray(data, 'times', MAX_TIMES), contactList(data))
-    }],
-    ['DELETE', /^\/api\/admin\/closures\/days\/([^/]+)$/, ({ params }) => store.reopenDay(params[0]), 204],
-    ['DELETE', /^\/api\/admin\/closures\/hours\/([^/]+)\/([^/]+)$/, ({ params }) => (
-      store.reopenHour(params[0], params[1])
-    ), 204],
-    ['PATCH', /^\/api\/admin\/bookings\/([^/]+)\/notification$/, async ({ params, body }) => (
-      store.updateNotification(params[0], notificationDetails(await body()))
-    )],
-  ]
-}
-
-export function createApiServer(store, { password, secret, allowedOrigin } = {}) {
-  const auth = createAdminAuth({ password, secret })
-  const origin = corsOrigin(allowedOrigin)
-  const routes = listRoutes(store, auth)
-  return createServer({ headersTimeout: 10_000, requestTimeout: 20_000 }, async (request, response) => {
-    try {
-      if (applyCors(request, response, origin)) return
-      const url = requestUrl(request.url)
-      const pathname = url.pathname.replace(/\/$/, '')
-      const route = routes.find(([method, path]) => request.method === method && path.test(pathname))
-      if (!route) throw new HttpError(404, 'Ruta API nu a fost găsită.', 'ROUTE_NOT_FOUND')
-      const isLogin = request.method === 'POST' && pathname === '/api/admin/login'
-      if (pathname.startsWith('/api/admin/') && !isLogin && !auth.validSession(request.headers.authorization)) {
-        throw new HttpError(401, 'Sesiunea a expirat. Autentifică-te din nou.', 'UNAUTHORIZED')
-      }
-
-      const [, path, handle, status = 200] = route
-      const params = path.exec(pathname).slice(1).map(decodeSegment)
-      const result = await handle({ url, params, request, body: () => parseJson(request) })
-      if (status === 204) empty(response)
-      else json(response, status, result)
-    } catch (error) {
-      errorResponse(response, error)
+function responseHeaders(origin) {
+  return (request, response, next) => {
+    response.set({
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+    })
+    response.vary('Origin')
+    const requestOrigin = request.get('Origin')
+    const allowed = Boolean(origin && requestOrigin === origin)
+    if (allowed) response.set('Access-Control-Allow-Origin', requestOrigin)
+    if (request.method !== 'OPTIONS') return next()
+    if (requestOrigin && !allowed) {
+      return next(new HttpError(403, 'Originea cererii nu este permisă.', 'ORIGIN_NOT_ALLOWED'))
     }
-  })
+    if (allowed) {
+      response.set({
+        'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
+        'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+        'Access-Control-Max-Age': '600',
+      })
+    }
+    return response.status(204).end()
+  }
 }
 
-function main() {
+function errorResponse(error, _request, response, next) {
+  if (response.destroyed || response.writableEnded) return
+  if (response.headersSent) return next(error)
+
+  const isClientError = Number.isInteger(error?.status) && error.status >= 400 && error.status < 500
+  const status = error?.code === 'CANCELLATION_WINDOW' ? 403 : isClientError ? error.status : 500
+  if (status === 500) {
+    console.error('Eroare internă în API', error?.name, error?.code)
+    return response.status(500).json({ message: 'A apărut o eroare internă. Încearcă din nou.' })
+  }
+  if (status === 413) response.set('Connection', 'close')
+  if (status === 401) response.set('WWW-Authenticate', 'Bearer')
+  if (error.retryAfter) response.set('Retry-After', String(error.retryAfter))
+  const messages = {
+    'entity.parse.failed': 'Trimite un obiect JSON valid.',
+    'entity.too.large': 'Cererea este prea mare.',
+    'encoding.unsupported': 'Trimite datele JSON fără compresie.',
+    'charset.unsupported': 'Datele JSON trebuie codificate UTF-8.',
+    'request.aborted': 'Cererea a fost întreruptă.',
+  }
+  const message = error.code === 'CANCELLATION_WINDOW'
+    ? 'Scrie-i frizerului'
+    : messages[error.type] ?? (error instanceof URIError ? 'Adresa cererii este invalidă.' : error.message)
+  const payload = { message }
+  if (typeof error.code === 'string') payload.code = error.code
+  if (Array.isArray(error.affected)) {
+    payload.affectedBookings = error.affected.map(affectedBooking)
+    payload.affected = payload.affectedBookings
+  }
+  return response.status(status).json(payload)
+}
+
+function requireJson(request, _response, next) {
+  const type = request.get('Content-Type')?.split(';', 1)[0].trim().toLowerCase()
+  if (type !== 'application/json') {
+    return next(new HttpError(415, 'Folosește formatul application/json.'))
+  }
+  return next()
+}
+
+const jsonBody = [requireJson, express.json({ limit: 128 * 1_024, inflate: false })]
+
+function login(auth) {
+  return (request, response) => {
+    const address = request.socket.remoteAddress || 'local'
+    const password = field(object(request.body), 'password')
+    const retryAfter = auth.retryAfter(address)
+    if (retryAfter) {
+      const error = new HttpError(429, 'Prea multe încercări. Încearcă din nou mai târziu.', 'LOGIN_RATE_LIMIT')
+      error.retryAfter = retryAfter
+      throw error
+    }
+    if (password.length > 1_024 || !auth.checkPassword(password)) {
+      auth.recordFailure(address)
+      throw new HttpError(401, 'Parola sau PIN-ul este incorect.', 'INVALID_CREDENTIALS')
+    }
+    auth.clearFailures(address)
+    response.json({ token: auth.issueToken() })
+  }
+}
+
+function requireAdmin(auth) {
+  return (request, _response, next) => {
+    if (!auth.validSession(request.get('Authorization'))) {
+      return next(new HttpError(401, 'Sesiunea a expirat. Autentifică-te din nou.', 'UNAUTHORIZED'))
+    }
+    return next()
+  }
+}
+
+function adminRoutes(store, auth) {
+  const router = express.Router({ caseSensitive: true })
+  router.post('/login', jsonBody, login(auth))
+  router.use(requireAdmin(auth))
+
+  router.get('/session', (_request, response) => response.json({ authenticated: true }))
+  router.get('/agenda', async (request, response) => response.json(await store.agenda(request.query.date)))
+  router.post('/bookings', jsonBody, async (request, response) => (
+    response.status(201).json(await store.createBooking(bookingDetails(object(request.body))))
+  ))
+  router.patch('/bookings/:id', jsonBody, async (request, response) => (
+    response.json(await store.updateBooking(request.params.id, bookingDetails(object(request.body), true)))
+  ))
+  router.post('/bookings/:id/cancel', async (request, response) => (
+    response.json(await store.cancelBooking(request.params.id))
+  ))
+  router.patch('/bookings/:id/notification', jsonBody, async (request, response) => {
+    const notification = await store.updateNotification(request.params.id, notificationDetails(object(request.body)))
+    const message = notification.notificationMessage ?? notification.message ?? null
+    response.json({ ...notification, notification_message: message })
+  })
+
+  router.get('/closures', async (_request, response) => response.json(await store.closures()))
+  router.post('/closures/preview', jsonBody, async (request, response) => (
+    response.json(await store.previewClosures(stringArray(object(request.body), 'dates', MAX_DATES)))
+  ))
+  router.post(['/block-day', '/closures/day'], jsonBody, async (request, response) => {
+    const data = object(request.body)
+    const result = await store.releaseDay(
+      field(data, 'date'),
+      contactList(data),
+      field(data, 'reason', true),
+      stringArray(data, 'confirmedClientIds', MAX_TIMES, true),
+    )
+    response.json(result)
+  })
+  router.post(['/block-slots', '/closures/hours'], jsonBody, async (request, response) => {
+    const data = object(request.body)
+    const result = await store.releaseHours(
+      field(data, 'date'),
+      stringArray(data, 'times', MAX_TIMES),
+      contactList(data),
+      field(data, 'reason', true),
+      stringArray(data, 'confirmedClientIds', MAX_TIMES, true),
+    )
+    response.json(result)
+  })
+
+  const closeDays = async (data) => store.closeDays(
+    stringArray(data, 'dates', MAX_DATES), field(data, 'reason', true),
+  )
+  router.post('/block-days-bulk', jsonBody, async (request, response) => {
+    const closedDays = await closeDays(object(request.body))
+    response.json({
+      closedDays,
+      affectedBookings: closedDays.flatMap((day) => day.affected.map(affectedBooking)),
+    })
+  })
+  router.post('/closures/days', jsonBody, async (request, response) => (
+    response.json(await closeDays(object(request.body)))
+  ))
+
+  router.delete(['/blocked-days/:date', '/closures/days/:date'], async (request, response) => {
+    await store.reopenDay(request.params.date)
+    response.status(204).end()
+  })
+  router.delete('/blocked-slots', jsonBody, async (request, response) => {
+    const data = object(request.body)
+    await store.reopenHour(field(data, 'date'), field(data, 'time'))
+    response.status(204).end()
+  })
+  router.delete('/closures/hours/:date/:time', async (request, response) => {
+    const { date, time } = request.params
+    await store.reopenHour(date, time)
+    response.status(204).end()
+  })
+
+  return router
+}
+
+export function createApiApp(store, { password, secret, allowedOrigin } = {}) {
+  const auth = createAdminAuth({ password, secret })
+  const app = express()
+  app.disable('x-powered-by')
+  app.disable('etag')
+  app.enable('case sensitive routing')
+  app.set('query parser', 'simple')
+  app.use(responseHeaders(corsOrigin(allowedOrigin)))
+
+  app.get('/api/health', (_request, response) => response.json({ status: 'ok' }))
+  app.get('/api/services', async (_request, response) => response.json(await store.listServices()))
+  app.get('/api/availability', async (request, response) => {
+    const { date, month } = request.query
+    response.json(await store.availability(date, month))
+  })
+  app.post('/api/bookings', jsonBody, async (request, response) => {
+    const booking = await store.createBooking(bookingDetails(object(request.body)))
+    response.status(201).json(publicBooking(booking))
+  })
+  app.get('/api/bookings/:token', async (request, response) => (
+    response.json(publicBooking(await store.getBooking(request.params.token)))
+  ))
+  app.post('/api/bookings/:token/cancel', async (request, response) => (
+    response.json(publicBooking(await store.cancelByToken(request.params.token)))
+  ))
+
+  app.use('/api/admin', adminRoutes(store, auth))
+  app.use((_request, _response, next) => next(new HttpError(404, 'Ruta API nu a fost găsită.', 'ROUTE_NOT_FOUND')))
+  app.use(errorResponse)
+  return app
+}
+
+export function createApiServer(store, options) {
+  return createServer({ headersTimeout: 10_000, requestTimeout: 20_000 }, createApiApp(store, options))
+}
+
+async function main() {
   const env = process.env
   const host = env.HAIRDOCTOR_API_HOST || '127.0.0.1'
   const port = Number(env.HAIRDOCTOR_API_PORT || 3001)
   if (!Number.isInteger(port) || port < 1 || port > 65_535) {
     throw new Error('HAIRDOCTOR_API_PORT trebuie să fie un port valid.')
   }
-  const configuredPath = env.HAIRDOCTOR_DB_PATH || DEFAULT_DB_PATH
-  const dbPath = configuredPath === ':memory:' ? configuredPath : resolve(configuredPath)
-  if (dbPath !== ':memory:') mkdirSync(dirname(dbPath), { recursive: true, mode: 0o700 })
-  const store = createStore(dbPath)
+  const databaseUrl = env.DATABASE_URL?.trim()
+  const dbPath = env.HAIRDOCTOR_DB_PATH || DEFAULT_DB_PATH
 
+  const store = await createStore({ dbPath, databaseUrl })
   let server
   try {
     server = createApiServer(store, {
-      password: env.HAIRDOCTOR_ADMIN_PASSWORD,
-      secret: env.HAIRDOCTOR_JWT_SECRET,
-      allowedOrigin: env.HAIRDOCTOR_CORS_ORIGIN,
+      password: env.ADMIN_PASSWORD || env.HAIRDOCTOR_ADMIN_PASSWORD,
+      secret: env.JWT_SECRET || env.HAIRDOCTOR_JWT_SECRET,
+      allowedOrigin: env.CORS_ORIGIN || env.HAIRDOCTOR_CORS_ORIGIN,
+    })
+    await new Promise((resolveListening, rejectListening) => {
+      server.once('error', rejectListening)
+      server.listen(port, host, () => {
+        server.removeListener('error', rejectListening)
+        resolveListening()
+      })
     })
   } catch (error) {
-    store.close()
+    await store.close()
     throw error
   }
-  server.once('error', (error) => {
-    store.close()
-    console.error(`Serverul API nu a putut porni (${error.code || 'EROARE'}).`)
-    process.exitCode = 1
-  })
 
   let stopping = false
   function stop() {
     if (stopping) return
     stopping = true
-    server.close(() => store.close())
+    server.close(async () => {
+      try {
+        await store.close()
+      } catch {
+        process.exitCode = 1
+      }
+    })
   }
-
+  server.on('error', (error) => {
+    console.error(`Serverul API s-a oprit (${error.code || 'EROARE'}).`)
+    process.exitCode = 1
+    stop()
+  })
   process.once('SIGINT', stop)
   process.once('SIGTERM', stop)
-  server.listen(port, host, () => console.log(`The HairDoctor API · http://${host}:${port}/api`))
+  console.log(`The HairDoctor API · http://${host}:${port}/api`)
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    main()
+    await main()
   } catch (error) {
     console.error(error.message)
     process.exitCode = 1

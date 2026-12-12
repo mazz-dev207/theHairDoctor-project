@@ -1,8 +1,14 @@
 import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { setTimeout as wait } from 'node:timers/promises';
 
 const mode = process.argv[2];
 if (mode !== 'dev' && mode !== 'preview') throw new Error('Alege modul dev sau preview.');
+const viteEntry = 'node_modules/vite/bin/vite.js';
+if (!existsSync(viteEntry)) {
+  console.error('Instalează dependențele cu npm ci --include=dev, apoi încearcă din nou.');
+  process.exit(1);
+}
 
 const children = [];
 let stopping = false;
@@ -58,7 +64,7 @@ if (!/^https?:\/\//i.test(apiUrl)) {
 
 if (!stopping) {
   const args = mode === 'preview' ? ['preview'] : [];
-  launch('node_modules/vite/bin/vite.js', [
+  launch(viteEntry, [
     ...args, '--host', '0.0.0.0', '--port', '3000', '--strictPort',
   ]);
 }

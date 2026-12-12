@@ -14,10 +14,10 @@ function passwordHash(password) {
 
 export function createAdminAuth({ password, secret }) {
   if (typeof password !== 'string' || !password.trim() || password.length > 1_024) {
-    throw new Error('Configurează HAIRDOCTOR_ADMIN_PASSWORD cu o parolă sau un PIN.')
+    throw new Error('Configurează ADMIN_PASSWORD cu o parolă sau un PIN.')
   }
   if (typeof secret !== 'string' || Buffer.byteLength(secret) < 32) {
-    throw new Error('Configurează HAIRDOCTOR_JWT_SECRET cu minimum 32 de octeți.')
+    throw new Error('Configurează JWT_SECRET cu minimum 32 de octeți.')
   }
 
   const expectedPassword = passwordHash(password)

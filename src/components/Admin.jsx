@@ -37,6 +37,7 @@ const fullDate = (date) =>
     month: "long",
     year: "numeric",
   });
+const canonicalServiceId = (id) => getService(id)?.id ?? id;
 
 const getAgenda = (date, options) => apiService.getAgenda(date, options);
 const getClosures = (_key, options) => apiService.getClosures(options);
@@ -236,7 +237,7 @@ function BookingDialog({ booking, date, now, onClose, onSaved }) {
     phone: booking?.phone ?? "",
     date: booking?.date ?? (date < todayKey(now) ? todayKey(now) : date),
     time: booking?.time ?? "",
-    serviceId: booking?.serviceId ?? SERVICES[0].id,
+    serviceId: canonicalServiceId(booking?.serviceId) ?? SERVICES[0].id,
     notes: booking?.notes ?? "",
   }));
   const [busy, setBusy] = useState(false);
@@ -435,7 +436,7 @@ function BookingDialog({ booking, date, now, onClose, onSaved }) {
 }
 
 function BookingRow({ booking, onEdit, onCancel }) {
-  const service = getService(booking.serviceId);
+  const service = booking.service ?? getService(booking.serviceId);
   const cancelled = booking.status === "cancelled";
   const nextHour = String(Number(booking.time.slice(0, 2)) + 1).padStart(
     2,
@@ -545,10 +546,15 @@ function Agenda({
       a.time.localeCompare(b.time) || a.name.localeCompare(b.name, "ro"),
   );
   const active = bookings.filter((booking) => booking.status === "confirmed");
-  const revenue = active.reduce(
-    (sum, booking) => sum + (getService(booking.serviceId)?.price ?? 0),
-    0,
-  );
+  const activeCount = agenda.activeCount ?? active.length;
+  const occupiedHours = agenda.occupiedHours ?? active.length;
+  const revenue =
+    agenda.estimatedRevenue ??
+    active.reduce(
+      (sum, booking) =>
+        sum + (booking.service?.price ?? getService(booking.serviceId)?.price ?? 0),
+      0,
+    );
   const closedDay = agenda.closedDays.find((day) => day.date === date);
 
   return (
@@ -623,11 +629,11 @@ function Agenda({
           <dl className="admin-metrics">
             <div>
               <dt>Programări active</dt>
-              <dd>{resource.data ? active.length : "—"}</dd>
+              <dd>{resource.data ? activeCount : "—"}</dd>
             </div>
             <div>
               <dt>Ore ocupate</dt>
-              <dd>{resource.data ? `${active.length} ore` : "—"}</dd>
+              <dd>{resource.data ? `${occupiedHours} ore` : "—"}</dd>
             </div>
             <div>
               <dt>Venit estimat</dt>
@@ -806,7 +812,7 @@ function AffectedClient({ client, day, onFeedback, onRefresh }) {
 }
 
 function contactKey(client) {
-  return `${client.bookingId}:${client.date}:${client.time}:${client.serviceId}`;
+  return `${client.bookingId}:${client.date}:${client.time}:${canonicalServiceId(client.serviceId)}`;
 }
 
 function requiredContacts(issue, date) {
@@ -824,7 +830,7 @@ function confirmedContacts(clients, drafts) {
     .map((client) => ({
       bookingId: client.bookingId,
       time: client.time,
-      serviceId: client.serviceId,
+      serviceId: canonicalServiceId(client.serviceId),
       message: drafts[contactKey(client)]?.message ?? client.message,
     }));
 }

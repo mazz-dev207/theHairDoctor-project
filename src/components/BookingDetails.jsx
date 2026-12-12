@@ -313,7 +313,7 @@ export default function BookingDetails({
   const [cancelError, setCancelError] = useState("");
   const [downloadBusy, setDownloadBusy] = useState(false);
   const [downloadError, setDownloadError] = useState("");
-  const service = booking && getService(booking.serviceId);
+  const service = booking?.service ?? getService(booking?.serviceId);
   const active = booking?.status === "confirmed";
   const allowCancel = active && booking.canSelfCancel;
   const cutoff = allowCancel
@@ -358,8 +358,12 @@ export default function BookingDetails({
     setDownloadError("");
     try {
       const latest = await refresh();
-      if (latest?.status === "confirmed")
-        downloadCalendarEvent(latest, getService(latest.serviceId));
+      if (latest?.status === "confirmed") {
+        downloadCalendarEvent(
+          latest,
+          latest.service ?? getService(latest.serviceId),
+        );
+      }
     } catch (issue) {
       setDownloadError(issue.message || "Evenimentul nu a putut fi descărcat.");
     } finally {

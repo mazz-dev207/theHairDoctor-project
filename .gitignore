@@ -5,3 +5,5 @@ work/
 .env.*
 !.env.example
 server/data/
+*.sqlite
+*.sqlite-*

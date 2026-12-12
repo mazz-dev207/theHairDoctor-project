@@ -26,6 +26,11 @@ const longDateOptions = {
   month: "long",
   year: "numeric",
 };
+const serviceTestIds = {
+  "srv-tuns": "service-tuns",
+  "srv-fade": "service-fade",
+  "srv-fade-wash": "service-fade-spalare",
+};
 const slotReasons = {
   booked: "Rezervată",
   past: "Oră trecută",
@@ -427,7 +432,7 @@ function Booking({ now, onBooked, active }) {
                       setServiceId(entry.id);
                       setError("");
                     }}
-                    data-testid={`service-${entry.id}`}
+                    data-testid={serviceTestIds[entry.id] ?? `service-${entry.id}`}
                   />
                   <span className="booking-service-card">
                     <span className="booking-service-check" aria-hidden="true">
