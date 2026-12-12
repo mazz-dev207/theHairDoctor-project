@@ -7,16 +7,17 @@ export async function copyText(value) {
   }
 
   const previousFocus = document.activeElement;
-  const field = document.createElement('textarea');
+  const field = document.createElement("textarea");
   field.value = value;
-  field.setAttribute('readonly', '');
-  field.style.position = 'fixed';
-  field.style.opacity = '0';
+  field.setAttribute("readonly", "");
+  field.style.position = "fixed";
+  field.style.opacity = "0";
   document.body.append(field);
   field.select();
 
   try {
-    if (!document.execCommand('copy')) throw new Error('Textul nu a putut fi copiat.');
+    if (!document.execCommand("copy"))
+      throw new Error("Textul nu a putut fi copiat.");
   } finally {
     field.remove();
     previousFocus?.focus();
