@@ -7,3 +7,5 @@ work/
 server/data/
 *.sqlite
 *.sqlite-*
+playwright-report/
+test-results/

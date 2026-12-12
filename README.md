@@ -53,3 +53,19 @@ Cererile de administrare folosesc antetul `Authorization: Bearer <JWT>`. Autenti
 Blocarea rapidă a unei zile primește `{ date, reason, confirmedClientIds }`. Blocarea orelor primește și `times`. Dacă mai există clienți de contactat, răspunsul `409 CONTACT_REQUIRED` include lista curentă în `affectedBookings`. Pentru reluare, transmite ID-urile programărilor ai căror clienți au fost contactați. Pentru reactivarea unei ore, trimite `{ date, time }` în corpul cererii `DELETE`. Actualizarea notificării primește `notified` și/sau `notification_message`.
 
 Linkul clientului permite anularea cu strict mai mult de două ore înainte. La exact două ore sau mai puțin, API-ul returnează `403 Forbidden` cu mesajul `Scrie-i frizerului`. Rutele folosite de versiunile anterioare ale frontendului rămân disponibile pentru aceeași operațiune.
+
+## Teste automate
+
+```bash
+npm ci --include=dev
+npm test
+npm run build
+npx playwright install chromium
+npm run test:e2e
+```
+
+Vitest rulează testele unitare din `tests/unit` și testele HTTP din `tests/api`. Pentru verificarea suplimentară pe PostgreSQL, setează `HAIRDOCTOR_TEST_DATABASE_URL` la adresa unei baze dedicate testelor, cu drept de creare a schemelor. Fiecare caz PostgreSQL folosește o schemă temporară. SQLite rulează implicit.
+
+Playwright compilează interfața pentru test și rulează scenariile pe Chromium desktop și pe profilul mobil Pixel 7. Fiecare test de browser are propriul server local, o bază SQLite în memorie și un ceas controlat. Raportul HTML se deschide cu `npx playwright show-report`.
+
+GitHub Actions pornește PostgreSQL 16 și rulează Vitest, buildul Vite și Playwright la fiecare `push` și `pull_request`. Raportul Playwright este disponibil ca artefact dacă un test de browser eșuează.
