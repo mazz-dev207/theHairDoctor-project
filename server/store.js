@@ -105,13 +105,13 @@ function bookingDTO(booking, at, isDayBlocked = false) {
 }
 
 function affectedContact(booking, hourOnly = false) {
-  const { id: bookingId, serviceId, date, time, name, phone } = booking
+  const { id: bookingId, serviceId, serviceName, date, time, name, phone } = booking
   const when = `din data de ${formatDate(date)}`
   const cancellation = hourOnly
     ? `programarea ta la The HairDoctor ${when}, de la ora ${time}, a fost anulată`
     : `programul The HairDoctor ${when} (ora ${time}) a fost anulat`
   const message = `Salut ${name}, din motive neprevăzute ${cancellation}. Te rog să-mi scrii aici ca să găsim o altă zi potrivită pentru tunsoare!`
-  return { bookingId, serviceId, date, time, name, phone, message, notified: false }
+  return { bookingId, serviceId, serviceName, date, time, name, phone, message, notified: false }
 }
 
 function savedContact(booking, hourOnly) {
@@ -285,7 +285,7 @@ export async function createStore(dbPathOrOptions = ':memory:', { now = Date.now
   return {
     async listServices() {
       return db.transaction(async (tx) => {
-        const services = await tx.all(`${SERVICES_QUERY} WHERE is_active = ? ORDER BY price, id`, [true])
+        const services = await tx.all(`${SERVICES_QUERY} WHERE is_active = ? ORDER BY display_order, price, id`, [true])
         return services.map(serviceDTO)
       }, { write: false })
     },
@@ -407,7 +407,10 @@ export async function createStore(dbPathOrOptions = ':memory:', { now = Date.now
         const current = await byId(tx, id)
         if (!current) throw missingBooking()
         const at = readNow()
-        const serviceId = changes.serviceId === undefined ? current.serviceId : await activeServiceId(tx, changes.serviceId)
+        const requestedService = changes.serviceId === undefined ? current.serviceId : canonicalServiceId(changes.serviceId)
+        const serviceId = requestedService === current.serviceId
+          ? current.serviceId
+          : await activeServiceId(tx, requestedService)
         const date = changes.date === undefined ? current.date : changes.date
         const time = changes.time === undefined ? current.time : changes.time
         const status = changes.status === undefined ? current.status : statusValue(changes.status)
@@ -417,7 +420,6 @@ export async function createStore(dbPathOrOptions = ':memory:', { now = Date.now
         const moved = date !== current.date || time !== current.time
         const reactivated = status === 'confirmed' && current.status === 'cancelled'
         if (moved || reactivated) await checkSlot(tx, date, time, at, id)
-        if (reactivated && changes.serviceId === undefined) await activeServiceId(tx, serviceId)
         const keepBlock = status === 'cancelled' && !moved
         await tx.run(`
           UPDATE bookings SET service_id = ?, booking_date = ?, start_time = ?, notes = ?, status = ?, updated_at = ?,

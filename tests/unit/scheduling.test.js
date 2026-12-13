@@ -83,7 +83,7 @@ describe('limita de anulare de către client', () => {
     const booking = await store.createBooking({
       date: weekday,
       time: '15:00',
-      serviceId: 'srv-tuns',
+      serviceId: 'srv-tuns-45',
       clientName: 'Client test',
       clientPhone: '+40740222333',
     })

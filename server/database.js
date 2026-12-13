@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite'
 
 const sqliteSchema = readFileSync(new URL('./schema.sql', import.meta.url), 'utf8')
 const legacyMigration = readFileSync(new URL('./migrate-sqlite-v1.sql', import.meta.url), 'utf8')
+const sqliteCatalogMigration = readFileSync(new URL('./migrate-sqlite-catalog.sql', import.meta.url), 'utf8')
 const postgresSchema = readFileSync(new URL('./schema.postgresql.sql', import.meta.url), 'utf8')
 const sqliteQueues = new Map()
 const postgresWriteLock = [4_826_295, 15_406_786]
@@ -21,7 +22,8 @@ function sqliteAdapter(db) {
 }
 
 function initializeSqlite(db) {
-  db.exec('PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON')
+  // The catalog rebuild replaces a referenced table without removing its bookings.
+  db.exec('PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA foreign_keys = OFF')
   db.exec('BEGIN IMMEDIATE')
   try {
     const columns = db.prepare('PRAGMA table_info(bookings)').all()
@@ -33,12 +35,21 @@ function initializeSqlite(db) {
       db.exec('ALTER TABLE closure_contacts RENAME TO closure_contacts_legacy_v1')
     }
 
+    const services = db.prepare('PRAGMA table_info(services)').all()
+    const catalogUpgrade = services.length > 0 && !services.some(({ name }) => name === 'display_order')
+    if (catalogUpgrade) db.exec(sqliteCatalogMigration)
+
     db.exec(sqliteSchema)
     if (legacy) db.exec(legacyMigration)
+    if ((legacy || catalogUpgrade) && db.prepare('PRAGMA foreign_key_check').get()) {
+      throw new Error('Migrarea bazei SQLite a detectat referințe invalide.')
+    }
     db.exec('COMMIT')
   } catch (error) {
     db.exec('ROLLBACK')
     throw error
+  } finally {
+    db.exec('PRAGMA foreign_keys = ON')
   }
 }
 

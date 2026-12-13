@@ -37,8 +37,6 @@ const fullDate = (date) =>
     month: "long",
     year: "numeric",
   });
-const canonicalServiceId = (id) => getService(id)?.id ?? id;
-
 const getAgenda = (date, options) => apiService.getAgenda(date, options);
 const getClosures = (_key, options) => apiService.getClosures(options);
 const getClosureImpact = (datesKey, options) =>
@@ -237,12 +235,15 @@ function BookingDialog({ booking, date, now, onClose, onSaved }) {
     phone: booking?.phone ?? "",
     date: booking?.date ?? (date < todayKey(now) ? todayKey(now) : date),
     time: booking?.time ?? "",
-    serviceId: canonicalServiceId(booking?.serviceId) ?? SERVICES[0].id,
+    serviceId: booking?.serviceId ?? SERVICES[0].id,
     notes: booking?.notes ?? "",
   }));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const agenda = useAdminRead(form.date, getAgenda);
+  const previousService = booking && !getService(booking.serviceId)
+    ? booking.service
+    : null;
   const dateIsClosed = agenda.data?.closedDays.some(
     (day) => day.date === form.date,
   );
@@ -282,7 +283,7 @@ function BookingDialog({ booking, date, now, onClose, onSaved }) {
         await apiService.updateBooking(booking.id, {
           date: newDate,
           time: selectedTime,
-          serviceId,
+          ...(serviceId !== booking.serviceId ? { serviceId } : {}),
           notes,
         });
       } else {
@@ -389,9 +390,14 @@ function BookingDialog({ booking, date, now, onClose, onSaved }) {
             onChange={(event) => change("serviceId", event.target.value)}
             data-testid="admin-booking-service"
           >
+            {previousService && (
+              <option value={booking.serviceId}>
+                {previousService.name} · Serviciu inițial
+              </option>
+            )}
             {SERVICES.map((service) => (
               <option key={service.id} value={service.id}>
-                {service.name} · {service.price} lei
+                {service.name} · {service.price} lei · {service.duration} min
               </option>
             ))}
           </select>
@@ -696,7 +702,7 @@ function ContactDetails({ client }) {
     <div className="admin-affected-title">
       <span className="admin-time">{client.time}</span>
       <strong>{client.name}</strong>
-      <span>{getService(client.serviceId)?.name}</span>
+      <span>{client.serviceName ?? getService(client.serviceId)?.name}</span>
       <a href={phoneLink(client.phone)} data-testid="admin-contact-phone">
         {client.phone}
       </a>
@@ -812,7 +818,7 @@ function AffectedClient({ client, day, onFeedback, onRefresh }) {
 }
 
 function contactKey(client) {
-  return `${client.bookingId}:${client.date}:${client.time}:${canonicalServiceId(client.serviceId)}`;
+  return `${client.bookingId}:${client.date}:${client.time}:${client.serviceId}`;
 }
 
 function requiredContacts(issue, date) {
@@ -830,7 +836,7 @@ function confirmedContacts(clients, drafts) {
     .map((client) => ({
       bookingId: client.bookingId,
       time: client.time,
-      serviceId: canonicalServiceId(client.serviceId),
+      serviceId: client.serviceId,
       message: drafts[contactKey(client)]?.message ?? client.message,
     }));
 }

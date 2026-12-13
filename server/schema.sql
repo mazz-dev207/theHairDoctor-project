@@ -2,8 +2,9 @@ CREATE TABLE IF NOT EXISTS services (
   id TEXT PRIMARY KEY NOT NULL,
   name TEXT NOT NULL CHECK (length(trim(name)) BETWEEN 1 AND 100),
   price INTEGER NOT NULL CHECK (price >= 0),
-  duration_minutes INTEGER NOT NULL DEFAULT 60 CHECK (duration_minutes = 60),
-  is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1))
+  duration_minutes INTEGER NOT NULL DEFAULT 60 CHECK (duration_minutes IN (45, 60)),
+  is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+  display_order INTEGER NOT NULL DEFAULT 1000 CHECK (display_order >= 0)
 ) STRICT;
 
 CREATE TABLE IF NOT EXISTS blocked_days (
@@ -62,8 +63,15 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_unique_active_slot
 CREATE INDEX IF NOT EXISTS idx_bookings_closed_by_day ON bookings (closed_by_day_id);
 CREATE INDEX IF NOT EXISTS idx_bookings_closed_by_slot ON bookings (closed_by_slot_id);
 
-INSERT INTO services (id, name, price, duration_minutes) VALUES
-  ('srv-tuns', 'Tuns', 30, 60),
-  ('srv-fade', 'Tuns Fade', 40, 60),
-  ('srv-fade-wash', 'Tuns Fade + Spălare', 50, 60)
+INSERT INTO services (id, name, price, duration_minutes, is_active, display_order) VALUES
+  ('srv-tuns', 'Tuns', 30, 60, 0, 1000),
+  ('srv-fade', 'Tuns Fade', 40, 60, 0, 1000),
+  ('srv-fade-wash', 'Tuns Fade + Spălare', 50, 60, 0, 1000),
+  ('srv-tuns-45', 'Tuns', 40, 45, 1, 10),
+  ('srv-tuns-model', 'Tuns + model', 40, 60, 1, 20),
+  ('srv-tuns-barba', 'Tuns + barbă', 50, 60, 1, 30),
+  ('srv-tuns-barba-model', 'Tuns + barbă + model', 50, 60, 1, 40)
 ON CONFLICT (id) DO NOTHING;
+
+UPDATE services SET is_active = 0
+WHERE id IN ('srv-tuns', 'srv-fade', 'srv-fade-wash') AND is_active = 1;

@@ -2,9 +2,25 @@ CREATE TABLE IF NOT EXISTS services (
   id VARCHAR PRIMARY KEY,
   name VARCHAR(100) NOT NULL CHECK (length(trim(name)) > 0),
   price INTEGER NOT NULL CHECK (price >= 0),
-  duration_minutes INTEGER NOT NULL DEFAULT 60 CHECK (duration_minutes = 60),
-  is_active BOOLEAN NOT NULL DEFAULT TRUE
+  duration_minutes INTEGER NOT NULL DEFAULT 60
+    CONSTRAINT services_duration_minutes_check CHECK (duration_minutes IN (45, 60)),
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  display_order INTEGER NOT NULL DEFAULT 1000 CHECK (display_order >= 0)
 );
+
+DO $catalog_migration$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_attribute
+    WHERE attrelid = 'services'::regclass AND attname = 'display_order' AND NOT attisdropped
+  ) THEN
+    ALTER TABLE services DROP CONSTRAINT IF EXISTS services_duration_minutes_check;
+    ALTER TABLE services ADD CONSTRAINT services_duration_minutes_check
+      CHECK (duration_minutes IN (45, 60));
+    ALTER TABLE services ADD COLUMN display_order INTEGER NOT NULL DEFAULT 1000 CHECK (display_order >= 0);
+  END IF;
+END;
+$catalog_migration$;
 
 CREATE TABLE IF NOT EXISTS blocked_days (
   id VARCHAR PRIMARY KEY,
@@ -56,8 +72,15 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_unique_active_slot
 CREATE INDEX IF NOT EXISTS idx_bookings_closed_by_day ON bookings (closed_by_day_id);
 CREATE INDEX IF NOT EXISTS idx_bookings_closed_by_slot ON bookings (closed_by_slot_id);
 
-INSERT INTO services (id, name, price, duration_minutes) VALUES
-  ('srv-tuns', 'Tuns', 30, 60),
-  ('srv-fade', 'Tuns Fade', 40, 60),
-  ('srv-fade-wash', 'Tuns Fade + Spălare', 50, 60)
+INSERT INTO services (id, name, price, duration_minutes, is_active, display_order) VALUES
+  ('srv-tuns', 'Tuns', 30, 60, FALSE, 1000),
+  ('srv-fade', 'Tuns Fade', 40, 60, FALSE, 1000),
+  ('srv-fade-wash', 'Tuns Fade + Spălare', 50, 60, FALSE, 1000),
+  ('srv-tuns-45', 'Tuns', 40, 45, TRUE, 10),
+  ('srv-tuns-model', 'Tuns + model', 40, 60, TRUE, 20),
+  ('srv-tuns-barba', 'Tuns + barbă', 50, 60, TRUE, 30),
+  ('srv-tuns-barba-model', 'Tuns + barbă + model', 50, 60, TRUE, 40)
 ON CONFLICT (id) DO NOTHING;
+
+UPDATE services SET is_active = FALSE
+WHERE id IN ('srv-tuns', 'srv-fade', 'srv-fade-wash') AND is_active = TRUE;

@@ -12,7 +12,7 @@ import { createStore } from '../../server/store.js'
 const now = () => Date.parse('2027-01-11T12:00:00Z')
 const date = '2027-01-14'
 const time = '15:00'
-const booking = { serviceId: 'srv-tuns', date, time, clientName: 'Client test', clientPhone: '0712345678' }
+const booking = { serviceId: 'srv-tuns-45', date, time, clientName: 'Client test', clientPhone: '0712345678' }
 const authOptions = {
   password: 'fixture-only',
   secret: 'booking-integration-test-fixture-secret',
@@ -84,14 +84,21 @@ async function postgresFixture() {
   }
 }
 
-async function post(origin, path, body) {
+async function request(origin, path, { method = 'GET', body, token } = {}) {
   const response = await fetch(origin + path, {
-    method: 'POST',
-    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+    method,
+    headers: {
+      ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
     body: body === undefined ? undefined : JSON.stringify(body),
     signal: AbortSignal.timeout(8_000),
   })
   return { status: response.status, data: await response.json() }
+}
+
+function post(origin, path, body) {
+  return request(origin, path, { method: 'POST', body })
 }
 
 function bookingTests(connect) {
@@ -134,6 +141,57 @@ function bookingTests(connect) {
       [date, time],
     )
   }
+
+  it('lists only the four active services and refuses new bookings for retired services', async () => {
+    const origin = await startServer()
+    const response = await request(origin, '/api/services')
+    expect(response.status).toBe(200)
+    expect(response.data.map(({ id, name, price, durationMinutes, isActive }) =>
+      [id, name, price, durationMinutes, isActive])).toEqual([
+      ['srv-tuns-45', 'Tuns', 40, 45, true],
+      ['srv-tuns-model', 'Tuns + model', 40, 60, true],
+      ['srv-tuns-barba', 'Tuns + barbă', 50, 60, true],
+      ['srv-tuns-barba-model', 'Tuns + barbă + model', 50, 60, true],
+    ])
+
+    for (const serviceId of ['srv-tuns', 'srv-fade', 'srv-fade-wash']) {
+      expect(await post(origin, '/api/bookings', { ...booking, serviceId })).toMatchObject({
+        status: 400,
+        data: { code: 'INVALID_INPUT' },
+      })
+    }
+    expect(await slotHistory()).toEqual([])
+  })
+
+  it('preserves the retired service and its original values when editing a historical booking', async () => {
+    const origin = await startServer()
+    const id = randomUUID()
+    const token = randomBytes(24).toString('hex')
+    const serviceId = 'srv-tuns'
+    await database.query(
+      'INSERT INTO bookings (id, token, service_id, booking_date, start_time, client_name, client_phone, status)'
+        + " VALUES (?, ?, ?, ?, ?, ?, ?, 'confirmed')",
+      [id, token, serviceId, date, time, booking.clientName, booking.clientPhone],
+    )
+
+    const historicalService = { id: serviceId, name: 'Tuns', price: 30, durationMinutes: 60, isActive: false }
+    const bookingPath = '/api/bookings/' + token
+    expect(await request(origin, bookingPath)).toMatchObject({
+      status: 200,
+      data: { id, serviceId, service: historicalService },
+    })
+
+    const login = await post(origin, '/api/admin/login', { password: authOptions.password })
+    expect(login.status).toBe(200)
+    expect(await request(origin, '/api/admin/bookings/' + id, {
+      method: 'PATCH',
+      body: { serviceId, notes: 'Mențiuni actualizate' },
+      token: login.data.token,
+    })).toMatchObject({
+      status: 200,
+      data: { id, serviceId, service: historicalService, notes: 'Mențiuni actualizate' },
+    })
+  })
 
   it('accepts one of two simultaneous HTTP requests for the same slot', async () => {
     const first = await startServer()

@@ -56,35 +56,19 @@
   background: var(--surface);
 }
 
-.public-hero-card img {
-  display: block;
-  width: 100%;
-  height: auto;
+.public-hero-photo {
   aspect-ratio: 4 / 3;
-  object-fit: cover;
   border-radius: 9px;
+  overflow: hidden;
   background: #e8e4de;
 }
 
-.public-hero-hours {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 12px;
-  margin-top: 20px;
-  padding-top: 16px;
-  border-top: 1px solid var(--line);
-  color: var(--muted);
-  font-size: 0.6875rem;
-}
-
-.public-hero-hours svg,
-.public-hero-hours strong {
-  color: var(--ink);
-}
-
-.public-hero-hours strong {
-  font-weight: 600;
+.public-hero-photo img,
+.public-gallery-card img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .public-booking,
@@ -511,39 +495,11 @@
 }
 
 .public-gallery-card {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin: 0;
-  padding: 10px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface);
-}
-
-.public-gallery-card img {
-  display: block;
-  width: 100%;
-  height: auto;
   aspect-ratio: 1;
-  object-fit: cover;
-  border-radius: 8px;
-  background: #e8e4de;
-}
-
-.public-gallery-card figcaption {
-  display: grid;
-  gap: 3px;
-  color: var(--muted);
-  font-size: 0.75rem;
-  line-height: 1.45;
-}
-
-.public-gallery-card strong {
-  color: var(--ink);
-  font-family: var(--display-font);
-  font-size: 0.875rem;
-  font-weight: 700;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--surface);
 }
 
 .public-footer {
@@ -674,10 +630,6 @@
     font-size: 1.125rem;
   }
 
-  .public-hero-hours {
-    font-size: 0.75rem;
-  }
-
   .public-booking,
   .public-gallery {
     padding-block: 64px;
@@ -699,10 +651,6 @@
   .public-gallery-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 16px;
-  }
-
-  .public-gallery-card {
-    padding: 15px;
   }
 
   .public-footer {

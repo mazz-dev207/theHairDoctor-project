@@ -10,7 +10,7 @@ const adminHour = (dialog, testId, time) =>
 
 async function seedBooking(request, { date, time, name, phone }) {
   const response = await request.post('/api/bookings', {
-    data: { date, time, name, phone, serviceId: 'srv-tuns' },
+    data: { date, time, name, phone, serviceId: 'srv-tuns-45' },
   })
   expect(response.status()).toBe(201)
 }

@@ -1,12 +1,5 @@
 import { useEffect, useState } from "react";
-import {
-  ArrowDown,
-  Check,
-  Clock3,
-  MessageCircle,
-  Phone,
-  Scissors,
-} from "lucide-react";
+import { ArrowDown, Check, MessageCircle, Phone } from "lucide-react";
 import Calendar from "./Calendar.jsx";
 import {
   CONTACT_PHONE,
@@ -27,9 +20,10 @@ const longDateOptions = {
   year: "numeric",
 };
 const serviceTestIds = {
-  "srv-tuns": "service-tuns",
-  "srv-fade": "service-fade",
-  "srv-fade-wash": "service-fade-spalare",
+  "srv-tuns-45": "service-tuns",
+  "srv-tuns-model": "service-tuns-model",
+  "srv-tuns-barba": "service-tuns-barba",
+  "srv-tuns-barba-model": "service-tuns-barba-model",
 };
 const slotReasons = {
   booked: "Rezervată",
@@ -41,28 +35,16 @@ const openingHours = [
   { days: "Luni – Vineri", hours: "13:00 – 20:00" },
   { days: "Sâmbătă – Duminică", hours: "09:00 – 20:00" },
 ];
-const gallery = [
-  {
-    name: "Textured Crop",
-    description: "Textură mată și breton scurt, definit.",
-    alt: "Tunsoare Textured Crop, văzută din profil",
-  },
-  {
-    name: "Skin Fade",
-    description: "Tranziție fină, cu laterale rase la bază.",
-    alt: "Tunsoare Skin Fade, văzută din spate",
-  },
-  {
-    name: "Taper Fade",
-    description: "Contur gradual și bucle cu volum.",
-    alt: "Tunsoare Taper Fade pe păr creț, văzută din profil",
-  },
-  {
-    name: "Tuns clasic",
-    description: "Linie naturală, lucrată din foarfecă.",
-    alt: "Tunsoare clasică, cu părul pieptănat într-o parte",
-  },
+const galleryImages = [
+  "gallery-1.webp",
+  "gallery-2.webp",
+  "gallery-3.webp",
+  "gallery-4.webp",
 ];
+
+function hideMissingImage(event) {
+  event.currentTarget.hidden = true;
+}
 
 function useAvailability(date, month, active) {
   const [result, setResult] = useState(null);
@@ -157,21 +139,15 @@ function Hero() {
           </div>
         </div>
         <div className="public-hero-card">
-          <img
-            src={`${imageFolder}hero.webp`}
-            alt="Scaun de frizerie într-un salon modern, luminat natural"
-            width="800"
-            height="600"
-            fetchPriority="high"
-          />
-          <div className="public-hero-hours">
-            <Clock3 size={16} aria-hidden="true" />
-            <span>
-              L–V <strong>13:00 – 20:00</strong>
-            </span>
-            <span>
-              S–D <strong>09:00 – 20:00</strong>
-            </span>
+          <div className="public-hero-photo">
+            <img
+              src={`${imageFolder}hero.webp`}
+              alt="Frizeria The HairDoctor"
+              width="800"
+              height="600"
+              fetchPriority="high"
+              onError={hideMissingImage}
+            />
           </div>
         </div>
       </div>
@@ -192,6 +168,7 @@ function StepTitle({ number, children, id }) {
 
 function TimeSlots({
   date,
+  duration,
   slots,
   time,
   onSelectTime,
@@ -210,7 +187,9 @@ function TimeSlots({
           <p id="booking-slots-title" className="booking-slots-date">
             <time dateTime={date}>{formatDate(date, longDateOptions)}</time>
           </p>
-          <span className="booking-duration">Durată 60 min</span>
+          <span className="booking-duration" data-testid="booking-duration">
+            Durată {duration} min
+          </span>
         </div>
         {error && (
           <div className="booking-availability-feedback">
@@ -467,6 +446,7 @@ function Booking({ now, onBooked, active }) {
               />
               <TimeSlots
                 date={date}
+                duration={service.duration}
                 slots={slots}
                 time={time}
                 closed={closed}
@@ -576,20 +556,17 @@ function Gallery() {
           <h2 id="gallery-title">Stiluri recente</h2>
         </div>
         <div className="public-gallery-grid">
-          {gallery.map(({ name, description, alt }, index) => (
-            <figure className="public-gallery-card" key={name}>
+          {galleryImages.map((filename) => (
+            <div className="public-gallery-card" key={filename}>
               <img
-                src={`${imageFolder}gallery-${index + 1}.webp`}
-                alt={alt}
+                src={`${imageFolder}${filename}`}
+                alt=""
                 width="500"
                 height="500"
                 loading="lazy"
+                onError={hideMissingImage}
               />
-              <figcaption>
-                <strong>{name}</strong>
-                <span>{description}</span>
-              </figcaption>
-            </figure>
+            </div>
           ))}
         </div>
       </div>

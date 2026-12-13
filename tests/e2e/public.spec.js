@@ -6,7 +6,7 @@ const salonDate = '2026-07-06'
 async function seedBooking(request, time, clientName) {
   const response = await request.post('/api/bookings', {
     data: {
-      serviceId: 'srv-tuns',
+      serviceId: 'srv-tuns-45',
       date: salonDate,
       time,
       clientName,
@@ -20,12 +20,27 @@ async function seedBooking(request, time, clientName) {
 test('books a future slot and provides a working management link and calendar event', async ({ page }) => {
   const date = '2026-07-08'
   const time = '16:00'
-  const serviceName = 'Tuns Fade + Spălare'
+  const serviceName = 'Tuns'
 
   await page.goto('/')
   await page.getByTestId('hero-booking').click()
   await expect(page.getByTestId('booking-section')).toBeInViewport()
-  await page.getByTestId('service-fade-spalare').check()
+  await expect(page.getByRole('radiogroup').getByRole('radio')).toHaveCount(4)
+  for (const [testId, name, price, duration] of [
+    ['service-tuns', 'Tuns', '40 lei', '45 min'],
+    ['service-tuns-model', 'Tuns + model', '40 lei', '60 min'],
+    ['service-tuns-barba', 'Tuns + barbă', '50 lei', '60 min'],
+    ['service-tuns-barba-model', 'Tuns + barbă + model', '50 lei', '60 min'],
+  ]) {
+    const card = page.getByTestId(testId).locator('..')
+    await expect(card).toContainText(name)
+    await expect(card).toContainText(price)
+    await expect(card).toContainText(duration)
+  }
+  await page.getByTestId('service-tuns-barba-model').check()
+  await expect(page.getByTestId('booking-duration')).toContainText('60 min')
+  await page.getByTestId('service-tuns').check()
+  await expect(page.getByTestId('booking-duration')).toContainText('45 min')
   await page.getByTestId(`calendar-day-${date}`).click()
   await page.getByTestId(`booking-slot-${time}`).click()
   await page.getByTestId('client-name').fill('Alex Popescu')
@@ -34,7 +49,8 @@ test('books a future slot and provides a working management link and calendar ev
 
   const summary = page.getByTestId('booking-summary')
   await expect(summary).toContainText(serviceName)
-  await expect(summary).toContainText('50 lei')
+  await expect(summary).toContainText('40 lei')
+  await expect(summary).toContainText('45 min')
   await expect(summary).toContainText('8 iulie 2026')
   await expect(summary).toContainText(time)
   await page.getByTestId('confirm-booking').click()
@@ -43,6 +59,7 @@ test('books a future slot and provides a working management link and calendar ev
   await expect(confirmation).toContainText('Programare confirmată')
   await expect(confirmation).toContainText('Alex Popescu')
   await expect(confirmation).toContainText(serviceName)
+  await expect(confirmation).toContainText('45 min')
   await expect(confirmation).toContainText(time)
   await expect(page).toHaveURL(/\/confirmare\/[^/?#]+$/)
 
@@ -65,7 +82,7 @@ test('books a future slot and provides a working management link and calendar ev
     'VERSION:2.0',
     'BEGIN:VEVENT',
     'DTSTART:20260708T130000Z',
-    'DTEND:20260708T140000Z',
+    'DTEND:20260708T134500Z',
     `SUMMARY:The HairDoctor – ${serviceName}`,
     'STATUS:CONFIRMED',
     'END:VEVENT',
@@ -78,6 +95,7 @@ test('books a future slot and provides a working management link and calendar ev
   const management = page.getByTestId('booking-management')
   await expect(management).toContainText('Alex Popescu')
   await expect(management).toContainText(serviceName)
+  await expect(management).toContainText('45 min')
   await expect(management).toContainText(time)
 })
 

@@ -23,9 +23,20 @@ Aplicația este disponibilă la `http://localhost:3000`. Panoul se deschide la `
 
 ## Baza de date
 
-Cu `DATABASE_URL` gol, aplicația folosește SQLite și creează baza `server/data/hairdoctor.sqlite`. Poți schimba calea prin `HAIRDOCTOR_DB_PATH`. Pentru PostgreSQL, creează baza de date și setează `DATABASE_URL` la adresa de conexiune. La pornire, API-ul aplică schema potrivită și încarcă cele trei servicii active.
+Cu `DATABASE_URL` gol, aplicația folosește SQLite și creează baza `server/data/hairdoctor.sqlite`. Poți schimba calea prin `HAIRDOCTOR_DB_PATH`. Pentru PostgreSQL, creează baza de date și setează `DATABASE_URL` la adresa de conexiune. La pornire, API-ul aplică schema potrivită și încarcă cele patru servicii active.
 
-Migrările SQLite păstrează rezervările din schema anterioară, inclusiv linkurile, și asociază identificatorii vechi de servicii cu catalogul curent. Păstrează o copie a fișierului bazei înaintea actualizării unei instanțe existente. Tabelele de blocare separă zilele întregi de orele individuale. Indexul parțial garantează un singur slot confirmat pentru fiecare pereche dată–oră, păstrând și programările anulate în istoric.
+Actualizarea catalogului păstrează linkurile, prețurile și duratele programărilor existente. Serviciile vechi sunt retrase din lista pentru programări noi. Programările încep la oră fixă, inclusiv pentru serviciul Tuns de 45 de minute. Tabelele de blocare separă zilele întregi de orele individuale. Indexul parțial garantează un singur slot confirmat pentru fiecare pereche dată–oră, păstrând și programările anulate în istoric.
+
+## Fotografii proprii
+
+Salvează fotografiile în `public/images/`, cu numele de mai jos. Exportă-le în format WebP dacă fișierele originale sunt JPG sau PNG.
+
+| Fișier | Unde apare |
+|---|---|
+| `hero.webp` | Fotografia mare din prima secțiune a site-ului |
+| `gallery-1.webp`, `gallery-2.webp`, `gallery-3.webp`, `gallery-4.webp` | Cele patru poziții din „Stiluri recente”, în ordinea numerelor |
+
+Pentru galerie, fotografiile pătrate se potrivesc cel mai bine. Verifică rezultatul local cu `npm run dev`. Pentru site-ul găzduit, adaugă fotografiile în Git și publică o versiune nouă.
 
 ## Frontend găzduit separat
 
