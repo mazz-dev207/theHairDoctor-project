@@ -34,9 +34,11 @@ Salvează fotografiile în `public/images/`, cu numele de mai jos. Exportă-le �
 | Fișier | Unde apare |
 |---|---|
 | `hero.webp` | Fotografia mare din prima secțiune a site-ului |
-| `gallery-1.webp`, `gallery-2.webp`, `gallery-3.webp`, `gallery-4.webp` | Cele patru poziții din „Stiluri recente”, în ordinea numerelor |
+| `gallery-1.webp`, `gallery-2.webp`, … | Fotografii din „Stiluri recente”, în ordinea numerelor |
 
-Pentru galerie, fotografiile pătrate se potrivesc cel mai bine. Verifică rezultatul local cu `npm run dev`. Pentru site-ul găzduit, adaugă fotografiile în Git și publică o versiune nouă.
+Pentru galerie, fotografiile pătrate se potrivesc cel mai bine. Poți continua cu `gallery-5.webp`, `gallery-6.webp` și așa mai departe. Verifică rezultatul local cu `npm run dev`. Pentru site-ul găzduit, adaugă fotografiile în Git și publică o versiune nouă. Buildul generează automat variante WebP din care browserul alege dimensiunea potrivită.
+
+Pentru un audit Lighthouse, rulează `npm run build` și `npm run preview`, apoi testează pagina publică la `http://localhost:3000`. Modul `dev` încarcă instrumentele Vite și versiunile de dezvoltare ale librăriilor.
 
 ## Frontend găzduit separat
 

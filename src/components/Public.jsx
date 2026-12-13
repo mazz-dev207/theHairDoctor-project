@@ -10,9 +10,12 @@ import {
 import { formatDate, todayKey } from "../lib/dates.js";
 import { SERVICES, getService } from "../lib/services.js";
 import { apiService } from "../services/apiService.js";
+import photos from "virtual:hairdoctor-photos";
 import "../public.css";
 
-const imageFolder = `${import.meta.env.BASE_URL}images/`;
+// Match the photo frames, container padding, and column gaps in public.css and style.css.
+const heroSizes = "(min-width: 1024px) 330px, (min-width: 768px) calc(36.27vw - 42px), (min-width: 640px) calc(94.6vw - 50px), calc(100vw - 66px)";
+const gallerySizes = "(min-width: 1024px) 230px, (min-width: 768px) calc(25vw - 26px), (min-width: 640px) calc(50vw - 32px), calc(50vw - 24px)";
 const longDateOptions = {
   weekday: "long",
   day: "numeric",
@@ -63,7 +66,7 @@ function useAvailability(date, month, active) {
     let controller;
 
     async function load() {
-      controller?.abort();
+      if (controller) return;
       const current = new AbortController();
       controller = current;
       setRequest({ date, month, pending: true, error: "" });
@@ -82,6 +85,8 @@ function useAvailability(date, month, active) {
           pending: false,
           error: issue.message || "Disponibilitatea nu a putut fi verificată.",
         });
+      } finally {
+        controller = undefined;
       }
     }
 
@@ -144,13 +149,14 @@ function Hero() {
         </div>
         <div className="public-hero-card">
           <div className="public-hero-photo">
-            <img
-              src={`${imageFolder}hero.webp`}
+            <Photo
+              filename="hero.webp"
+              sizes={heroSizes}
               alt="Frizeria The HairDoctor"
               width="800"
               height="600"
+              loading="eager"
               fetchPriority="high"
-              onError={hideMissingImage}
             />
           </div>
         </div>
@@ -547,6 +553,26 @@ function Booking({ now, onBooked, active }) {
   );
 }
 
+function Photo({ filename, sizes, ...attributes }) {
+  const photo = photos[filename];
+  if (!photo) return null;
+
+  return (
+    <img
+      {...attributes}
+      sizes={photo.srcSet ? sizes : undefined}
+      srcSet={photo.srcSet}
+      src={photo.src}
+      onError={hideMissingImage}
+    />
+  );
+}
+
+const galleryFiles = [...new Set([
+  ...galleryImages,
+  ...Object.keys(photos).filter((filename) => filename.startsWith("gallery-")),
+])];
+
 function Gallery() {
   return (
     <section
@@ -560,15 +586,16 @@ function Gallery() {
           <h2 id="gallery-title">Stiluri recente</h2>
         </div>
         <div className="public-gallery-grid">
-          {galleryImages.map((filename) => (
+          {galleryFiles.map((filename) => (
             <div className="public-gallery-card" key={filename}>
-              <img
-                src={`${imageFolder}${filename}`}
+              <Photo
+                filename={filename}
+                sizes={gallerySizes}
                 alt=""
                 width="500"
                 height="500"
                 loading="lazy"
-                onError={hideMissingImage}
+                decoding="async"
               />
             </div>
           ))}
