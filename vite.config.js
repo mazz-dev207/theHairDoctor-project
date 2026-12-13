@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import optimizePhotos from './scripts/optimize-photos.js';
+import appIcons from './scripts/app-icons.js';
 
 const previewHost = process.env.HAIRDOCTOR_PREVIEW_HOST;
 const allowedHosts = previewHost ? [previewHost] : [];
@@ -10,7 +11,7 @@ const proxy = {
 };
 
 export default defineConfig({
-  plugins: [react(), optimizePhotos()],
+  plugins: [react(), optimizePhotos(), appIcons()],
   server: { allowedHosts, proxy },
   preview: { allowedHosts, proxy },
 });

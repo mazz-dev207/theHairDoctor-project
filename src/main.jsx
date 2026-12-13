@@ -5,6 +5,7 @@ import "@fontsource-variable/inter";
 import "@fontsource-variable/plus-jakarta-sans";
 import "./style.css";
 import Public from "./components/Public.jsx";
+import InstallApp from "./components/InstallApp.jsx";
 import { BRAND } from "./lib/brand.js";
 
 const AdminAccess = lazy(() => import("./components/AdminAccess.jsx"));
@@ -41,7 +42,7 @@ function readRoute({ pathname, hash }) {
   };
 }
 
-function Header({ admin = false, onLogout }) {
+function Header({ admin = false, onLogout, loading = false }) {
   return (
     <header className="top-bar">
       <div
@@ -247,14 +248,17 @@ function Header({ admin = false, onLogout }) {
         {admin ? (
           <div className="top-admin-actions">
             <span>Panou Frizer</span>
+            {!loading && <InstallApp admin />}
             {onLogout && (
               <button
                 type="button"
-                className="button button-secondary"
+                className="button button-secondary admin-logout"
                 data-testid="admin-logout"
                 onClick={onLogout}
+                aria-label="Deconectare"
+                title="Deconectare"
               >
-                <LogOut size={15} aria-hidden="true" /> Deconectare
+                <LogOut size={15} aria-hidden="true" /> <span>Deconectare</span>
               </button>
             )}
           </div>
@@ -353,7 +357,7 @@ function App() {
       <Suspense
         fallback={
           <>
-            <Header admin />
+            <Header admin loading />
             <RouteLoading />
           </>
         }
@@ -404,3 +408,9 @@ createRoot(document.getElementById("root")).render(
     <App />
   </StrictMode>,
 );
+
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  navigator.serviceWorker.register("/sw.js").catch((error) => {
+    console.warn("Modul offline nu este disponibil.", error);
+  });
+}

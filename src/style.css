@@ -227,6 +227,87 @@ svg {
 .top-admin-actions .button {
   min-height: 35px;
 }
+.public-hero-copy .install-app {
+  display: inline-flex;
+  justify-self: start;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  margin-top: -13px;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  color: #525960;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.public-hero-copy .install-app:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.install-dialog {
+  width: min(410px, calc(100% - 32px));
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--ink);
+  background: #fff;
+  white-space: normal;
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+.install-dialog::backdrop {
+  background: rgb(17 17 17 / 45%);
+}
+.install-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.install-heading img {
+  border-radius: 10px;
+  border: 1px solid var(--line);
+}
+.install-heading h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 1.125rem;
+  letter-spacing: -0.035em;
+}
+.install-dialog p {
+  margin: 16px 0;
+  color: #525960;
+}
+.install-dialog ol {
+  margin: 0;
+  padding: 16px 16px 16px 34px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.install-dialog li + li {
+  margin-top: 10px;
+}
+@media (max-width: 767px) {
+  .top-admin-actions > span {
+    display: none;
+  }
+}
+@media (max-width: 540px) {
+  .top-admin-actions .install-suffix,
+  .top-admin-actions .admin-logout span {
+    display: none;
+  }
+  .top-admin-actions {
+    gap: 6px;
+  }
+  .top-admin-actions .button {
+    min-height: 38px;
+    padding-inline: 9px;
+    font-size: 0.75rem;
+  }
+}
 .admin-access-page {
   min-height: calc(100vh - 65px);
   padding: clamp(32px, 8vh, 85px) 16px 48px;
@@ -579,12 +660,6 @@ svg {
   }
   .calendar {
     padding: 11px;
-  }
-}
-
-@media (max-width: 440px) {
-  .top-admin-actions:has(button) > span {
-    display: none;
   }
 }
 

@@ -93,10 +93,12 @@ function useAdminRead(key, read, enabled = true) {
     if (!enabled || !key) return;
     void reload();
     window.addEventListener("focus", reload);
+    window.addEventListener("online", reload);
     const interval = window.setInterval(reload, 15_000);
     return () => {
       request.current?.abort();
       window.removeEventListener("focus", reload);
+      window.removeEventListener("online", reload);
       window.clearInterval(interval);
     };
   }, [enabled, key, reload]);

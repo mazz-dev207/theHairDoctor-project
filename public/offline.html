@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ro">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>The HairDoctor — Fără conexiune</title>
+    <style>
+      body { display: grid; place-items: center; min-height: 100vh; margin: 0; background: #f8f9fa; color: #111; font: 1rem/1.5 system-ui, sans-serif; }
+      main { max-width: 22rem; margin: 16px; padding: 28px; border: 1px solid #e5e7eb; border-radius: 12px; background: white; }
+      h1 { margin: 20px 0 8px; font-size: 1.5rem; letter-spacing: -.04em; }
+      p { margin: 0 0 24px; color: #555e69; }
+      button { padding: 12px 18px; border: 0; border-radius: 9px; color: white; background: #111; font: 600 .875rem system-ui; cursor: pointer; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <strong>The HairDoctor</strong>
+      <h1>Nu ai conexiune la internet</h1>
+      <p>Reconectează-te pentru a vedea orele disponibile și a gestiona programările.</p>
+      <button type="button" data-testid="offline-retry">Încearcă din nou</button>
+    </main>
+    <script>
+      const retry = () => location.reload();
+      document.querySelector("button").addEventListener("click", retry);
+      window.addEventListener("online", retry, { once: true });
+    </script>
+  </body>
+</html>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ArrowDown, Check, MessageCircle, Phone } from "lucide-react";
 import Calendar from "./Calendar.jsx";
+import InstallApp from "./InstallApp.jsx";
 import {
   CONTACT_PHONE,
   CONTACT_PHONE_LABEL,
@@ -68,6 +69,18 @@ function useAvailability(date, month, active) {
     let controller;
 
     async function load() {
+      if (!navigator.onLine) {
+        controller?.abort();
+        controller = undefined;
+        setResult(null);
+        setRequest({
+          date,
+          month,
+          pending: false,
+          error: "Ești offline. Orele se vor actualiza când revine conexiunea.",
+        });
+        return;
+      }
       if (controller) return;
       const current = new AbortController();
       controller = current;
@@ -88,7 +101,7 @@ function useAvailability(date, month, active) {
           error: issue.message || "Disponibilitatea nu a putut fi verificată.",
         });
       } finally {
-        controller = undefined;
+        if (controller === current) controller = undefined;
       }
     }
 
@@ -99,11 +112,15 @@ function useAvailability(date, month, active) {
     void load();
     document.addEventListener("visibilitychange", refreshVisible);
     window.addEventListener("focus", refreshVisible);
+    window.addEventListener("offline", load);
+    window.addEventListener("online", load);
     const timer = window.setInterval(refreshVisible, 30_000);
     return () => {
       controller?.abort();
       document.removeEventListener("visibilitychange", refreshVisible);
       window.removeEventListener("focus", refreshVisible);
+      window.removeEventListener("offline", load);
+      window.removeEventListener("online", load);
       window.clearInterval(timer);
     };
   }, [active, date, month, revision]);
@@ -148,6 +165,7 @@ function Hero() {
               Stiluri recente
             </a>
           </div>
+          <InstallApp />
         </div>
         <div className="public-hero-card">
           <div className="public-hero-photo">

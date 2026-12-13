@@ -5,6 +5,18 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#ffffff" />
     <meta name="referrer" content="no-referrer" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="HairDoctor" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/pwa/client-180.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <script>
+      // Netlify serves this same document for both launch routes.
+      if (location.pathname === "/admin" || location.pathname === "/admin/") {
+        document.querySelector('link[rel="manifest"]').href = "/admin.webmanifest";
+        document.querySelector('link[rel="apple-touch-icon"]').href = "/pwa/admin-180.png";
+        document.querySelector('meta[name="apple-mobile-web-app-title"]').content = "Panou Frizer";
+      }
+    </script>
     <meta
       name="description"
       content="Alege serviciul, data și ora și programează-te online la The HairDoctor."

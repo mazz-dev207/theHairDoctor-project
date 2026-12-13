@@ -46,6 +46,21 @@ Setează `VITE_API_URL` la adresa backendului înainte de build. Adresa poate in
 
 Pentru un frontend pe Vercel, setează pe backend `CORS_ORIGIN` la originea HTTPS exactă a frontendului. Configurează găzduirea frontendului să servească `index.html` și pe rutele aplicației, inclusiv `/admin` și `/programare/:token`. Setează `VITE_BARBER_PHONE` la numărul internațional al salonului.
 
+## Instalare pe telefon sau desktop (PWA)
+
+Deschide site-ul prin HTTPS sau pe `localhost` și apasă „Instalează aplicația”. Pe unele telefoane butonul din panou apare ca „Instalează”.
+
+| Cine instalează | Pagina de instalare | La pornire |
+|---|---|---|
+| Client | `/`, sub butoanele de rezervare și galerie | `/#booking`, direct la programări |
+| Frizer | `/admin`, în bara de sus | `/admin`, cu verificarea sesiunii |
+
+Pe Android sau desktop, aplicația folosește dialogul de instalare atunci când browserul îl oferă. În celelalte cazuri butonul afișează instrucțiuni. Pe iPhone și iPad deschide pagina în Safari și alege **Partajați → Adăugați la ecranul principal**. Browserul și sistemul de operare decid dacă ambele aplicații pot fi instalate pe același dispozitiv.
+
+Vite generează pictogramele din `images/icon.webp`. Publică întregul director `dist` pe Netlify, păstrând regula de rescriere a rutelor către `index.html`. Nu sunt necesare variabile noi în Render sau modificări în Neon.
+
+Pentru verificarea modului offline, folosește `npm run build` urmat de `npm run preview`. După prima vizită online, service worker-ul păstrează în cache doar pagina generică de reconectare. Calendarul și rezervările au nevoie de internet. Linkul privat al fiecărei programări trebuie păstrat separat. Instalarea nu activează notificări push.
+
 ## Contract REST
 
 | Operațiune | Rută |
