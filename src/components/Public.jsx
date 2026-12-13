@@ -14,8 +14,10 @@ import photos from "virtual:hairdoctor-photos";
 import "../public.css";
 
 // Match the photo frames, container padding, and column gaps in public.css and style.css.
-const heroSizes = "(min-width: 1024px) 330px, (min-width: 768px) calc(36.27vw - 42px), (min-width: 640px) calc(94.6vw - 50px), calc(100vw - 66px)";
-const gallerySizes = "(min-width: 1024px) 230px, (min-width: 768px) calc(25vw - 26px), (min-width: 640px) calc(50vw - 32px), calc(50vw - 24px)";
+const heroSizes =
+  "(min-width: 1024px) 330px, (min-width: 768px) calc(36.27vw - 42px), (min-width: 640px) calc(94.6vw - 50px), calc(100vw - 66px)";
+const gallerySizes =
+  "(min-width: 1024px) 230px, (min-width: 768px) calc(25vw - 26px), (min-width: 640px) calc(50vw - 32px), calc(50vw - 24px)";
 const longDateOptions = {
   weekday: "long",
   day: "numeric",
@@ -123,8 +125,8 @@ function Hero() {
       <div className="public-hero-grid">
         <div className="public-hero-copy">
           <h1 id="hero-title">
-            Tunsori precise. <br />
-            Programare în 30 de secunde.
+            Good hair. <br />
+            Doctor's orders.
           </h1>
           <p>
             Alege serviciul, data și ora potrivită — simplu, rapid și fără să
@@ -568,10 +570,14 @@ function Photo({ filename, sizes, ...attributes }) {
   );
 }
 
-const galleryFiles = [...new Set([
-  ...galleryImages,
-  ...Object.keys(photos).filter((filename) => filename.startsWith("gallery-")),
-])];
+const galleryFiles = [
+  ...new Set([
+    ...galleryImages,
+    ...Object.keys(photos).filter((filename) =>
+      filename.startsWith("gallery-"),
+    ),
+  ]),
+];
 
 function Gallery() {
   return (
