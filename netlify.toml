@@ -1,16 +1,16 @@
 [[redirects]]
   from = "/admin"
-  to = "/admin/index.html"
+  to = "/admin-shell.html"
   status = 200
   force = true
 
 [[redirects]]
   from = "/admin/"
-  to = "/admin/index.html"
+  to = "/admin-shell.html"
   status = 200
   force = true
 
 [[redirects]]
   from = "/admin/*"
-  to = "/admin/index.html"
+  to = "/admin-shell.html"
   status = 200

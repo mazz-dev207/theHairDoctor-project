@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
@@ -41,7 +41,7 @@ function toAdminHtml(html) {
     'content="Panou Frizer"',
   ]) {
     if (!adminHtml.includes(expected)) {
-      throw new Error(`Could not generate admin/index.html (missing ${expected})`);
+      throw new Error(`Could not generate admin-shell.html (missing ${expected})`);
     }
   }
   return adminHtml;
@@ -77,9 +77,7 @@ export default function appIcons() {
     async writeBundle(options) {
       const outDir = options.dir || 'dist';
       const html = await readFile(path.join(outDir, 'index.html'), 'utf8');
-      const adminDir = path.join(outDir, 'admin');
-      await mkdir(adminDir, { recursive: true });
-      await writeFile(path.join(adminDir, 'index.html'), toAdminHtml(html), 'utf8');
+      await writeFile(path.join(outDir, 'admin-shell.html'), toAdminHtml(html), 'utf8');
     },
   };
 }
