@@ -7,6 +7,7 @@ test('Clientul și frizerul au instalări distincte, cu pornire fără token', a
       expect(rawHtml).toContain('href="/admin.webmanifest"')
       expect(rawHtml).toContain('href="/pwa/admin-180.png"')
       expect(rawHtml).toContain('content="Panou Frizer"')
+      expect(rawHtml).toContain('name="apple-mobile-web-app-capable" content="yes"')
       expect(rawHtml).not.toContain('href="/manifest.webmanifest"')
     }
     await page.goto(path)
