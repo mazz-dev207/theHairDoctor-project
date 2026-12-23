@@ -29,6 +29,26 @@ test('Clientul și frizerul au instalări distincte, cu pornire fără token', a
   }
 })
 
+test('Rutele /admin livrează direct HTML-ul panoului, fără redirecționare', async ({ request }) => {
+  const read = async (path) => {
+    const response = await request.get(path, { maxRedirects: 0 })
+    expect(response.status(), path).toBe(200)
+    return response.text()
+  }
+  for (const path of ['/admin', '/admin/', '/admin/agenda', '/admin?source=pwa']) {
+    const html = await read(path)
+    expect(html).toContain('href="/admin.webmanifest"')
+    expect(html).toContain('href="/pwa/admin-180.png"')
+    expect(html).toContain('content="Panou Frizer"')
+    expect(html).not.toContain('href="/manifest.webmanifest"')
+  }
+  for (const path of ['/', '/programare/token', '/administrator']) {
+    const html = await read(path)
+    expect(html).toContain('href="/manifest.webmanifest"')
+    expect(html).not.toContain('href="/admin.webmanifest"')
+  }
+})
+
 test('Butonul folosește dialogul nativ și dispare după instalare', async ({ page }) => {
   await page.goto('/')
   const button = page.getByTestId('install-client')

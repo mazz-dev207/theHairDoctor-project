@@ -69,6 +69,12 @@ export default function appIcons() {
         }
       });
     },
+    configurePreviewServer(server) {
+      server.middlewares.use((req, _res, next) => {
+        if (isAdminPath(req.url.split('?')[0])) req.url = '/admin-shell.html';
+        next();
+      });
+    },
     async generateBundle() {
       await Promise.all([...icons].map(async ([fileName, generate]) => {
         this.emitFile({ type: 'asset', fileName, source: await generate() });
