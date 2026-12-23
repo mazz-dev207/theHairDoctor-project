@@ -18,9 +18,37 @@ for (const [role, background] of Object.entries(themes)) {
   }
 }
 
+const isAdminPath = (pathname) => pathname === '/admin' || pathname.startsWith('/admin/');
+
+function toAdminHtml(html) {
+  const adminHtml = html
+    .replace('content="HairDoctor"', 'content="Panou Frizer"')
+    .replace('href="/pwa/client-180.png"', 'href="/pwa/admin-180.png"')
+    .replace('href="/manifest.webmanifest"', 'href="/admin.webmanifest"')
+    .replace(
+      'content="Alege serviciul, data și ora și programează-te online la The HairDoctor."',
+      'content="Agenda frizerului și administrarea programărilor."',
+    )
+    .replace(
+      '<title>The HairDoctor — Programări online</title>',
+      '<title>The HairDoctor — Panou Frizer</title>',
+    );
+  if (!adminHtml.includes('href="/admin.webmanifest"')) {
+    throw new Error('Could not generate admin/index.html with /admin.webmanifest');
+  }
+  return adminHtml;
+}
+
 export default function appIcons() {
   return {
     name: 'hairdoctor-app-icons',
+    transformIndexHtml: {
+      order: 'pre',
+      handler(html, ctx) {
+        const pathname = ctx.originalUrl?.split('?')[0] || '';
+        return isAdminPath(pathname) ? toAdminHtml(html) : html;
+      },
+    },
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
         const generate = icons.get(req.url.slice(1).split('?')[0]);
@@ -33,10 +61,21 @@ export default function appIcons() {
         }
       });
     },
-    async generateBundle() {
+    async generateBundle(_, bundle) {
       await Promise.all([...icons].map(async ([fileName, generate]) => {
         this.emitFile({ type: 'asset', fileName, source: await generate() });
       }));
+      const indexAsset = bundle['index.html'];
+      if (indexAsset?.type === 'asset') {
+        const html = typeof indexAsset.source === 'string'
+          ? indexAsset.source
+          : Buffer.from(indexAsset.source).toString('utf8');
+        this.emitFile({
+          type: 'asset',
+          fileName: 'admin/index.html',
+          source: toAdminHtml(html),
+        });
+      }
     },
   };
 }

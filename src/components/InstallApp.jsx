@@ -1,11 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { Download, Share, X } from "lucide-react";
 
-// Capture the one-use prompt before the lazy admin screen finishes loading.
+const isAdminPath = () =>
+  location.pathname === "/admin" || location.pathname.startsWith("/admin/");
+
+// Capture the one-use prompt bound to the route where the browser issued it.
 let installPrompt;
+let installPromptAdmin = false;
 window.addEventListener("beforeinstallprompt", (event) => {
   event.preventDefault();
   installPrompt = event;
+  installPromptAdmin = isAdminPath();
 });
 
 const standalone = window.matchMedia("(display-mode: standalone)");
@@ -97,7 +102,17 @@ export default function InstallApp({ admin = false }) {
   }, []);
 
   async function install() {
-    if (!installPrompt) {
+    const manifestHref = document
+      .querySelector('link[rel="manifest"]')
+      ?.getAttribute("href");
+    const expectedManifest = admin
+      ? "/admin.webmanifest"
+      : "/manifest.webmanifest";
+    if (
+      !installPrompt ||
+      installPromptAdmin !== Boolean(admin) ||
+      (manifestHref && manifestHref !== expectedManifest)
+    ) {
       dialog.current.showModal();
       return;
     }

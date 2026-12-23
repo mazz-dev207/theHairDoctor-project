@@ -10,8 +10,8 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/pwa/client-180.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <script>
-      // Netlify serves this same document for both launch routes.
-      if (location.pathname === "/admin" || location.pathname === "/admin/") {
+      // Fallback if a host still serves this root HTML for /admin routes.
+      if (location.pathname === "/admin" || location.pathname.startsWith("/admin/")) {
         document.querySelector('link[rel="manifest"]').href = "/admin.webmanifest";
         document.querySelector('link[rel="apple-touch-icon"]').href = "/pwa/admin-180.png";
         document.querySelector('meta[name="apple-mobile-web-app-title"]').content = "Panou Frizer";
@@ -21,7 +21,7 @@
       name="description"
       content="Alege serviciul, data și ora și programează-te online la The HairDoctor."
     />
-    <link rel="icon" type="image/webp" href="images/favicon.webp" />
+    <link rel="icon" type="image/webp" href="/images/favicon.webp" />
     <title>The HairDoctor — Programări online</title>
   </head>
   <body>

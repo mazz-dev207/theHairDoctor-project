@@ -2,6 +2,13 @@ import { expect, test } from './fixtures.js'
 
 test('Clientul și frizerul au instalări distincte, cu pornire fără token', async ({ page, request }) => {
   for (const [path, role, startUrl] of [['/', 'client', '/#booking'], ['/admin', 'admin', '/admin']]) {
+    const rawHtml = await (await request.get(path)).text()
+    if (role === 'admin') {
+      expect(rawHtml).toContain('href="/admin.webmanifest"')
+      expect(rawHtml).toContain('href="/pwa/admin-180.png"')
+      expect(rawHtml).toContain('content="Panou Frizer"')
+      expect(rawHtml).not.toContain('href="/manifest.webmanifest"')
+    }
     await page.goto(path)
     await expect(page.getByTestId(`install-${role}`)).toBeVisible()
     const url = await page.locator('link[rel="manifest"]').getAttribute('href')
