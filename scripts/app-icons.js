@@ -1,3 +1,5 @@
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 
@@ -33,8 +35,14 @@ function toAdminHtml(html) {
       '<title>The HairDoctor — Programări online</title>',
       '<title>The HairDoctor — Panou Frizer</title>',
     );
-  if (!adminHtml.includes('href="/admin.webmanifest"')) {
-    throw new Error('Could not generate admin/index.html with /admin.webmanifest');
+  for (const expected of [
+    'href="/admin.webmanifest"',
+    'href="/pwa/admin-180.png"',
+    'content="Panou Frizer"',
+  ]) {
+    if (!adminHtml.includes(expected)) {
+      throw new Error(`Could not generate admin/index.html (missing ${expected})`);
+    }
   }
   return adminHtml;
 }
@@ -61,21 +69,17 @@ export default function appIcons() {
         }
       });
     },
-    async generateBundle(_, bundle) {
+    async generateBundle() {
       await Promise.all([...icons].map(async ([fileName, generate]) => {
         this.emitFile({ type: 'asset', fileName, source: await generate() });
       }));
-      const indexAsset = bundle['index.html'];
-      if (indexAsset?.type === 'asset') {
-        const html = typeof indexAsset.source === 'string'
-          ? indexAsset.source
-          : Buffer.from(indexAsset.source).toString('utf8');
-        this.emitFile({
-          type: 'asset',
-          fileName: 'admin/index.html',
-          source: toAdminHtml(html),
-        });
-      }
+    },
+    async writeBundle(options) {
+      const outDir = options.dir || 'dist';
+      const html = await readFile(path.join(outDir, 'index.html'), 'utf8');
+      const adminDir = path.join(outDir, 'admin');
+      await mkdir(adminDir, { recursive: true });
+      await writeFile(path.join(adminDir, 'index.html'), toAdminHtml(html), 'utf8');
     },
   };
 }
