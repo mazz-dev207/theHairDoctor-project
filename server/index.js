@@ -326,8 +326,28 @@ export function createApiApp(store, { password, secret, allowedOrigin } = {}) {
   return app
 }
 
-export function createApiServer(store, options) {
-  return createServer({ headersTimeout: 10_000, requestTimeout: 20_000 }, createApiApp(store, options))
+// Serves a finished Vite build next to the API, with the same rewrites as netlify.toml.
+export function createWebApp(api, distDir) {
+  const root = resolve(distDir)
+  const app = express()
+  app.disable('x-powered-by')
+  app.enable('case sensitive routing')
+  app.use((request, response, next) => {
+    if (request.path === '/api' || request.path.startsWith('/api/')) return api(request, response, next)
+    return next()
+  })
+  app.get(['/admin', '/admin/*path'], (_request, response) => response.sendFile('admin-shell.html', { root }))
+  app.use(express.static(root))
+  app.get('/*path', (_request, response) => response.sendFile('index.html', { root }))
+  return app
+}
+
+export function createApiServer(store, { distDir, ...options } = {}) {
+  const api = createApiApp(store, options)
+  return createServer(
+    { headersTimeout: 10_000, requestTimeout: 20_000 },
+    distDir ? createWebApp(api, distDir) : api,
+  )
 }
 
 async function main() {
@@ -347,6 +367,7 @@ async function main() {
       password: env.ADMIN_PASSWORD || env.HAIRDOCTOR_ADMIN_PASSWORD,
       secret: env.JWT_SECRET || env.HAIRDOCTOR_JWT_SECRET,
       allowedOrigin: env.CORS_ORIGIN || env.HAIRDOCTOR_CORS_ORIGIN,
+      distDir: env.HAIRDOCTOR_DIST_DIR?.trim(),
     })
     await new Promise((resolveListening, rejectListening) => {
       server.once('error', rejectListening)

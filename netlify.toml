@@ -1,3 +1,12 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
+# These values override the build settings from the Netlify UI. Do not generate
+# dist/_redirects during the build: Netlify applies _redirects before this file,
+# so a "/*" rule there would hide every /admin rule below.
+[build]
+  command = "npm run build"
+  publish = "dist"
+
 [[redirects]]
   from = "/admin"
   to = "/admin-shell.html"
@@ -13,4 +22,10 @@
 [[redirects]]
   from = "/admin/*"
   to = "/admin-shell.html"
+  status = 200
+
+# Client app fallback. Keep it last: the first matching rule wins.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
   status = 200

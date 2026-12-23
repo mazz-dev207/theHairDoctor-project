@@ -1,9 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { once } from 'node:events'
-import { join } from 'node:path'
-import express from 'express'
 import { test as base, expect } from '@playwright/test'
-import { createApiApp } from '../../server/index.js'
+import { createApiApp, createWebApp } from '../../server/index.js'
 import { createStore } from '../../server/store.js'
 
 export const FIXED_NOW = Date.parse('2026-07-06T06:00:00Z')
@@ -13,16 +11,8 @@ export const test = base.extend({
     let now = FIXED_NOW
     const store = await createStore(':memory:', { now: () => now })
     const password = randomBytes(12).toString('hex')
-    const dist = process.env.HAIRDOCTOR_E2E_DIST
-    const app = express()
     const api = createApiApp(store, { password, secret: randomBytes(32).toString('hex') })
-
-    app.use((req, res, next) => {
-      if (req.path === '/api' || req.path.startsWith('/api/')) return api(req, res, next)
-      next()
-    })
-    app.use(express.static(dist))
-    app.get(/.*/, (_req, res) => res.sendFile(join(dist, 'index.html')))
+    const app = createWebApp(api, process.env.HAIRDOCTOR_E2E_DIST)
 
     const server = app.listen(0, '127.0.0.1')
     try {

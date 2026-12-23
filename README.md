@@ -19,7 +19,7 @@ npm run dev
 
 Aplicația este disponibilă la `http://localhost:3000`. Panoul se deschide la `/admin` și folosește parola sau PIN-ul configurat. Tokenul de administrare este păstrat în `sessionStorage`.
 
-`npm run dev` pornește și API-ul local. Pentru a verifica buildul de producție, rulează `npm run build` și apoi `npm run preview`. Poți porni doar API-ul cu `npm run api`.
+`npm run dev` pornește și API-ul local. Pentru a verifica buildul de producție, rulează `npm run build` și apoi `npm run preview`. Poți porni doar API-ul cu `npm run api`. Dacă setezi `HAIRDOCTOR_DIST_DIR=dist`, același server livrează și interfața compilată.
 
 ## Baza de date
 
@@ -44,7 +44,7 @@ Pentru un audit Lighthouse, rulează `npm run build` și `npm run preview`, apoi
 
 Setează `VITE_API_URL` la adresa backendului înainte de build. Adresa poate include sufixul `/api`. Cu variabila goală, Vite redirecționează cererile relative `/api` către API-ul local, implicit pe portul 3001.
 
-Pentru un frontend pe Vercel, setează pe backend `CORS_ORIGIN` la originea HTTPS exactă a frontendului. Configurează găzduirea frontendului să servească `index.html` și pe rutele aplicației, inclusiv `/admin` și `/programare/:token`. Setează `VITE_BARBER_PHONE` la numărul internațional al salonului.
+Pentru un frontend pe Vercel, setează pe backend `CORS_ORIGIN` la originea HTTPS exactă a frontendului. Configurează găzduirea frontendului să servească `admin-shell.html` pe `/admin` și `/admin/*`, iar `index.html` pe celelalte rute ale aplicației, inclusiv `/programare/:token`. Setează `VITE_BARBER_PHONE` la numărul internațional al salonului.
 
 ## Instalare pe telefon sau desktop (PWA)
 
@@ -57,7 +57,7 @@ Deschide site-ul prin HTTPS sau pe `localhost` și apasă „Instalează aplica�
 
 Pe Android sau desktop, aplicația folosește dialogul de instalare atunci când browserul îl oferă. În celelalte cazuri butonul afișează instrucțiuni. Pe iPhone și iPad deschide pagina în Safari și alege **Partajați → Adăugați la ecranul principal**. Browserul și sistemul de operare decid dacă ambele aplicații pot fi instalate pe același dispozitiv.
 
-Vite generează pictogramele din `images/icon.webp`. Publică întregul director `dist` pe Netlify, păstrând regula de rescriere a rutelor către `index.html`. Nu sunt necesare variabile noi în Render sau modificări în Neon.
+Vite generează pictogramele din `images/icon.webp`. Pe Netlify, comanda de build, directorul `dist` și regulile de rescriere sunt definite în `netlify.toml`: `/admin` primește `admin-shell.html`, iar celelalte rute primesc `index.html`. Nu genera un fișier `_redirects` la build, deoarece Netlify îl aplică înaintea regulilor din `netlify.toml`. Nu sunt necesare variabile noi în Render sau modificări în Neon.
 
 Pentru verificarea modului offline, folosește `npm run build` urmat de `npm run preview`. După prima vizită online, service worker-ul păstrează în cache doar pagina generică de reconectare. Calendarul și rezervările au nevoie de internet. Linkul privat al fiecărei programări trebuie păstrat separat. Instalarea nu activează notificări push.
 
