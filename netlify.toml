@@ -1,3 +1,8 @@
+# Publică aplicația compilată de Vite, nu fișierele sursă.
+[build]
+  command = "npm run build"
+  publish = "dist"
+
 [[redirects]]
   from = "/admin"
   to = "/admin-shell.html"
@@ -13,4 +18,15 @@
 [[redirects]]
   from = "/admin/*"
   to = "/admin-shell.html"
+  status = 200
+
+# Linkurile private ale programărilor sunt rute React.
+[[redirects]]
+  from = "/programare/*"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/confirmare/*"
+  to = "/index.html"
   status = 200
